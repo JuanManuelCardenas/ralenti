@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ralentí: sonido de motor para coches eléctricos</title>
+<meta name="description" content="Pon sonido de V8, V12 o bóxer a tu coche eléctrico desde el navegador. Sigue tu velocidad por GPS. Gratis y sin registro.">
+<meta name="theme-color" content="#0d4a40">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d4a40'/%3E%3Cpath d='M7 23a11 11 0 1 1 18 0' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M16 18l6-8' stroke='%23ffc845' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Saira;src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/saira@6.0.1/files/saira-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--paint:#0d4a40;--ink:#fff;--soft:rgba(255,255,255,.78);--line:rgba(255,255,255,.28);--needle:#ffc845;--shade:rgba(0,0,0,.2)}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{background:var(--paint);transition:background-color .5s}
+body{font:500 18px/1.4 Saira,system-ui,sans-serif;color:var(--ink);min-height:100vh;min-height:100dvh;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--needle);outline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:clamp(20px,4vw,72px);min-height:100vh;min-height:100dvh;max-width:1700px;margin:auto;padding:clamp(18px,3vw,48px);align-items:center}
+.dial{position:relative;width:min(100%,calc(100vh - 100px));aspect-ratio:1;margin:auto}
+.dial canvas{position:absolute;inset:0;width:100%;height:100%}
+.read{position:absolute;left:0;right:0;top:27%;text-align:center;font-variant-numeric:tabular-nums}
+#speed{font-size:clamp(84px,14vw,216px);font-weight:300;line-height:.9;letter-spacing:-.04em}
+.unit{color:var(--soft)}
+#gear{position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:clamp(30px,4vw,56px);font-weight:700;line-height:1}
+.panel{display:flex;flex-direction:column;gap:20px}
+h1{font-size:34px;font-weight:700;line-height:1.1}
+.engines{display:grid;border-top:1px solid var(--line)}
+.engines button{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:62px;padding:6px 14px;text-align:left;border-bottom:1px solid var(--line)}
+.engines b{font-size:25px;font-weight:600}
+.engines span{color:var(--soft);font-size:16px;text-align:right}
+.engines [aria-checked=true]{background:#fff;color:var(--paint)}
+.engines [aria-checked=true] span{color:inherit}
+.row{display:flex;gap:16px;align-items:center;justify-content:space-between}
+.modes{display:flex;border:1px solid var(--line);border-radius:4px}
+.modes button{min-height:48px;padding:0 20px}
+.modes [aria-checked=true]{background:#fff;color:var(--paint);font-weight:700}
+label{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer}
+.vol{flex:1}
+input[type=range]{flex:1;min-width:80px;height:48px;accent-color:#fff}
+input[type=checkbox]{width:26px;height:26px;accent-color:#fff}
+#power{min-height:78px;background:var(--needle);color:#20180a;font-size:25px;font-weight:700;border-radius:4px}
+#power.on{background:var(--shade);color:#fff;box-shadow:inset 0 0 0 2px var(--line)}
+.pedals{display:grid;grid-template-columns:1fr 2fr;gap:12px}
+.pedals.one{grid-template-columns:1fr}
+.pedals button{min-height:78px;background:var(--shade);border-radius:4px;font-size:20px;font-weight:600;touch-action:none}
+.pedals button.down{background:#fff;color:var(--paint)}
+#status{min-height:50px;color:var(--soft);font-size:16px}
+#status.bad{color:#fff;font-weight:700}
+@media(max-width:820px){main{grid-template-columns:1fr;align-items:start;gap:8px}.dial{width:min(100%,46vh)}#speed{font-size:clamp(68px,21vw,110px)}h1{font-size:26px}.panel{gap:14px}}
+@media(min-width:821px) and (max-height:760px){.panel{gap:10px}.engines button{min-height:52px}#power,.pedals button{min-height:60px}h1{font-size:26px}#status{min-height:44px}}
+@media(prefers-reduced-motion:reduce){html{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<section class="dial" aria-label="Cuentarrevoluciones">
+ <canvas id="cv"></canvas>
+ <div class="read"><div id="speed">0</div><div class="unit">km/h</div></div>
+ <div id="gear">N</div>
+</section>
+<section class="panel">
+ <h1>Ralentí</h1>
+ <div class="engines" role="radiogroup" aria-label="Motor" id="engines"></div>
+ <div class="row">
+  <div class="modes" role="radiogroup" aria-label="Origen de la velocidad">
+   <button role="radio" data-mode="gps">GPS</button><button role="radio" data-mode="demo">Prueba</button>
+  </div>
+  <label><input type="checkbox" id="pops">Petardeo</label>
+ </div>
+ <label class="vol">Volumen<input type="range" id="vol" min="0" max="100"></label>
+ <button id="power">Arrancar motor</button>
+ <div class="pedals" id="pedals"><button id="brake">Frenar</button><button id="gas">Acelerar</button></div>
+ <p id="status" role="status"></p>
+</section>
+</main>
+
+<script id="dsp">
+// Síntesis de motor. Este bloque corre también dentro del AudioWorklet.
+const VOICES={
+ // fire: [posición en el ciclo de 720°, bancada, fuerza]
+ v8:{fire:[0,1,1,0,1,0,0,1].map((b,i)=>[i/8,b,[1,.86,1.05,.92,.97,1.08,.88,1][i]]),pipe:[.0041,.0046],fb:.62,w:.02,drive:1.5,gain:1.6,rasp:.5,cut:600},
+ v12:{fire:Array.from({length:12},(_,i)=>[i/12,i%2,1+.05*Math.sin(i*2.3)]),pipe:[.0021,.0023],fb:.5,w:.011,drive:1.3,gain:1.7,rasp:.35,cut:1300},
+ b6:{fire:Array.from({length:6},(_,i)=>[i/6+(i%2?.004:0),i%2,[1,.82,1.04,.86,.97,.8][i]]),pipe:[.0029,.0035],fb:.58,w:.014,drive:1.9,gain:1.25,rasp:.8,cut:900},
+ ev:{ev:true,gain:0.42}
+};
+class EngineDSP{
+ constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.setVoice('v8')}
+ setVoice(id){const v=VOICES[id];this.v=v;this.n=0;this.lp=[0,0];this.o1=[0,0];this.o2=[0,0];this.dcx=[0,0];this.dcy=[0,0];this.pop=0;this.fade=0;this.bp=0;this.bp2=0;this.ph=[0,0,0,0,0];
+  if(!v.ev){this.f=v.fire.map(f=>({off:f[0],b:f[1],a:f[2],j:1,p:0}));this.d=v.pipe.map(s=>new Float32Array(Math.round(s*this.sr)));this.di=[0,0]}}
+ set(m){if(m.voice){this.setVoice(m.voice)}Object.assign(this.t,m)}
+ render(L,R){
+  const sr=this.sr,t=this.t,v=this.v,kR=1-Math.exp(-1/(sr*.025)),kL=1-Math.exp(-1/(sr*.04)),kF=1/(sr*.06);
+  for(let n=0;n<L.length;n++){
+   this.rpm+=(t.rpm-this.rpm)*kR;this.load+=(t.load-this.load)*kL;this.vol+=(t.vol-this.vol)*kL;
+   this.fade=Math.min(1,this.fade+kF);
+   const g=this.vol*this.fade,load=this.load,rn=Math.min(1,this.rpm/t.max),noise=Math.random()*2-1;
+   if(v.ev){
+    const f=38+this.rpm*.045,a=[1,.5,.28,.16,.07],m=[1,2.01,3,6.02,11];let s=0,s2=0;
+    for(let i=0;i<5;i++){this.ph[i]=(this.ph[i]+f*m[i]/sr)%1;const q=Math.sin(6.28318*this.ph[i]);s+=q*a[i]*(i?rn*.8+load*.6:1);s2+=Math.sin(6.28318*this.ph[i]+i*.7)*a[i]*(i?rn*.8+load*.6:1)}
+    const amp=v.gain*(.14+.5*rn+.45*load)*g;
+    L[n]=Math.tanh(s*amp);R[n]=Math.tanh(s2*amp);continue
+   }
+   this.cy=(this.cy+this.rpm/120/sr)%1;
+   const bank=[0,0],w=v.w*(1.35-.5*load);let env=0;
+   const on=t.cut?0.08:1;
+   for(const c of this.f){let p=this.cy-c.off;if(p<0)p+=1;
+    if(p<c.p)c.j=1+(Math.random()-.5)*(.34-.24*rn);
+    c.p=p;const x=p/w;if(x<11){const q=x*Math.exp(1-x)*c.a*c.j;bank[c.b]+=q;env+=q}}
+   // Petardeo: explosiones sueltas en el escape al levantar el pie
+   if(t.pops&&load<.07&&rn>.33&&Math.random()<16*rn/sr)this.pop=.7+Math.random();
+   this.pop*=1-1/(sr*.007);
+   const amp=(.3+.8*load)*on;
+   for(let b=0;b<2;b++){
+    const D=this.d[b],i=this.di[b];
+    const inp=bank[b]*amp+env*noise*v.rasp*.16*(.15+load)+noise*this.pop*1.1;
+    this.lp[b]+=(D[i]-this.lp[b])*.5;
+    const y=inp-v.fb*this.lp[b];D[i]=y;this.di[b]=(i+1)%D.length;
+    const dc=y-this.dcx[b]+.9965*this.dcy[b];this.dcx[b]=y;this.dcy[b]=dc;
+    const s=Math.tanh(dc*v.drive),k=1-Math.exp(-6.283*(v.cut+load*4200+rn*2600)/sr);
+    this.o1[b]+=(s-this.o1[b])*k;this.o2[b]+=(this.o1[b]-this.o2[b])*k;
+   }
+   // Aire de admisión
+   this.bp+=(noise-this.bp)*.09;this.bp2+=(this.bp-this.bp2)*.02;
+   const air=(this.bp-this.bp2)*load*(.1+.35*rn);
+   const l=this.o2[0]*.68+this.o2[1]*.32+air,r=this.o2[1]*.68+this.o2[0]*.32+air;
+   L[n]=Math.tanh(l*v.gain)*g;R[n]=Math.tanh(r*v.gain)*g;
+  }}
+}
+</script>
+<script id="drive">
+// Convierte velocidad en revoluciones, marcha y carga.
+const ENGINES={
+ v8:{name:'V8',desc:'Grave y a borbotones',paint:'#0d4a40',idle:720,red:6600,dial:8,kmh:[9,15,22,30,39,54]},
+ v12:{name:'V12',desc:'Agudo y muy fino',paint:'#861820',idle:950,red:8600,dial:10,kmh:[8,13,18,24,31,40]},
+ b6:{name:'Bóxer',desc:'Seis cilindros, ronco',paint:'#23478c',idle:850,red:7900,dial:9,kmh:[8.5,14,20,26,33,43]},
+ ev:{name:'Eléctrico',desc:'Zumbido sin marchas',paint:'#54397a',idle:0,red:15000,dial:16,kmh:[13.5]}
+};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t;
+class Drivetrain{
+ constructor(id){this.set(id);this.load=0;this.rpm=0;this.sh=0;this.age=9;this.run=0}
+ set(id){this.e=ENGINES[id];this.g=0;this.age=9;this.sh=0}
+ start(){this.run=0;this.rpm=0}
+ // v en km/h, a en m/s², pedal 0..1 en parado, thr = acelerador conocido (modo prueba)
+ step(dt,v,a,pedal,thr){
+  const e=this.e;this.run+=dt;this.age+=dt;this.sh=Math.max(0,this.sh-dt);
+  const moving=v>1.5;
+  let want=thr!=null&&moving?thr:moving?(a<-.35?0:clamp(.14+v*v*9e-6+a/3.2,0,1)):pedal;
+  this.load+=(want-this.load)*(1-Math.exp(-dt/.12));
+  if(e.kmh.length===1){this.rpm+=((moving?v/e.kmh[0]*1000:pedal*3500)-this.rpm)*(1-Math.exp(-dt/.08));return}
+  if(this.run<.55&&!moving){this.rpm=250;return}
+  if(!moving){this.g=0;const flare=this.run<1.1?1500:0;const tgt=Math.max(e.idle+flare,mix(e.idle,e.red*.97,pedal));
+   this.rpm+=(tgt-this.rpm)*(1-Math.exp(-dt/(tgt>this.rpm?.16:.38)));return}
+  const at=g=>v/e.kmh[g]*1000,top=e.kmh.length-1;
+  if(this.age>.55){
+   const up=mix(.4,.93,this.load)*e.red,dn=mix(.19,.43,this.load)*e.red;
+   if(this.g<top&&at(this.g)>up&&at(this.g+1)>e.idle*1.25){do this.g++;while(this.g<top&&at(this.g)>e.red);this.age=0;this.sh=.13}
+   else if(this.g>0&&at(this.g)<dn&&at(this.g-1)<e.red*.9){this.g--;this.age=0;this.sh=0}
+  }
+  const slip=this.g===0?e.idle+this.load*2100:e.idle,tgt=clamp(Math.max(at(this.g),slip),0,e.red);
+  this.rpm+=(tgt-this.rpm)*(1-Math.exp(-dt/.07));
+ }
+ get gear(){return this.e.kmh.length===1?'D':this.g+1}
+}
+// Suaviza y anticipa las lecturas GPS, que llegan más o menos una por segundo.
+class SpeedTracker{
+ constructor(){this.v=0;this.a=0;this.m=0;this.ma=0;this.age=1e9;this.last=null}
+ fix(pos){
+  const c=pos.coords,t=pos.timestamp/1000;let s=c.speed;const l=this.last;
+  if(l&&t<=l.t)return;
+  if(s==null||Number.isNaN(s)){
+   if(!l){this.last={t,la:c.latitude,lo:c.longitude,s:0};this.age=0;return}
+   const r=Math.PI/180,x=(c.longitude-l.lo)*r*Math.cos(c.latitude*r),y=(c.latitude-l.la)*r,d=Math.hypot(x,y)*6371000;
+   s=d<Math.min(c.accuracy||5,15)*.25?0:d/(t-l.t);s=l.s*.4+s*.6;
+  }
+  if(s<.6)s=0;s=Math.min(s,85);
+  if(l){const dt=t-l.t;this.ma=dt<4?mix(this.ma,clamp((s-l.s)/dt,-11,11),.75):0}
+  if(!s)this.ma=0;
+  this.m=s;this.age=0;this.last={t,la:c.latitude,lo:c.longitude,s};
+ }
+ step(dt){
+  this.age+=dt;
+  const ahead=Math.min(this.age,1.1)*.8,lost=this.age>15;
+  const tgt=lost?0:Math.max(0,this.m+this.ma*ahead),before=this.v;
+  this.v+=(tgt-this.v)*(1-Math.exp(-dt/(lost?1.5:.28)));
+  if(this.v<.05)this.v=0;
+  const inst=(this.v-before)/dt;this.a+=(inst-this.a)*(1-Math.exp(-dt/.2));
+ }
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('ralenti.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ralenti.'+k,JSON.stringify(v))}catch{}}};
+const S={engine:store.get('engine','v8'),mode:store.get('mode','gps'),vol:store.get('vol',70),pops:store.get('pops',true),on:false,gas:false,brake:false,v:0,a:0,pedal:0};
+if(!ENGINES[S.engine])S.engine='v8';
+const drive=new Drivetrain(S.engine);let gps=new SpeedTracker(),watch=null,gpsErr='';
+let ctx,send=()=>{},booting=false;
+
+async function bootAudio(){
+ if(ctx){await ctx.resume();return}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)throw Error('audio');
+ ctx=new AC({latencyHint:'interactive'});const c=ctx;
+ const resumed=c.resume();
+ try{
+  const src=$('dsp').textContent+`;registerProcessor('motor',class extends AudioWorkletProcessor{constructor(){super();this.d=new EngineDSP(sampleRate);this.port.onmessage=e=>this.d.set(e.data)}process(_,o){const c=o[0];this.d.render(c[0],c[1]||c[0]);return true}})`;
+  const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+  await c.audioWorklet.addModule(url);URL.revokeObjectURL(url);
+  const n=new AudioWorkletNode(c,'motor',{numberOfInputs:0,outputChannelCount:[2]});n.connect(c.destination);send=m=>n.port.postMessage(m);
+ }catch(e){ // navegadores sin AudioWorklet
+  const d=new EngineDSP(c.sampleRate),n=c.createScriptProcessor(1024,0,2);
+  n.onaudioprocess=e=>d.render(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1));
+  n.connect(c.destination);window._keep=n;send=m=>d.set(m);
+ }
+ send({voice:S.engine});await resumed;
+}
+function startGps(){
+ stopGps();gps=new SpeedTracker();gpsErr='';
+ if(!navigator.geolocation){gpsErr='Este navegador no da la ubicación. Usa el modo Prueba.';return}
+ watch=navigator.geolocation.watchPosition(p=>{gpsErr='';gps.fix(p)},e=>{
+  if(e.code===1)gpsErr='Falta el permiso de ubicación. Actívalo para esta página en el navegador y vuelve a arrancar.';
+  else if(gps.age>5)gpsErr='No llega señal GPS. Comprueba que el coche está a cielo abierto.';
+ },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function stopGps(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null}
+
+async function power(){
+ if(booting)return;
+ if(S.on){S.on=false;stopGps();send({vol:0});ui();setTimeout(()=>{if(!S.on&&ctx)ctx.suspend()},400);return}
+ booting=true;if(S.mode==='gps')startGps();
+ try{await bootAudio();S.on=true;S.v=S.a=0;drive.start()}catch{stopGps();gpsErr='Este navegador no puede generar audio. Prueba con Chrome o Safari actualizados.'}
+ booting=false;ui();
+}
+function pick(id){S.engine=id;store.set('engine',id);drive.set(id);send({voice:id});ui()}
+function mode(m){if(S.mode===m)return;S.mode=m;store.set('mode',m);S.v=S.a=0;gpsErr='';if(S.on){m==='gps'?startGps():stopGps()}ui()}
+
+for(const [id,e] of Object.entries(ENGINES)){const b=document.createElement('button');b.setAttribute('role','radio');b.dataset.id=id;b.innerHTML=`<b>${e.name}</b><span>${e.desc}</span>`;b.onclick=()=>pick(id);$('engines').append(b)}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>mode(b.dataset.mode));
+$('power').onclick=power;
+$('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;store.set('vol',S.vol)};
+$('pops').checked=S.pops;$('pops').onchange=e=>{S.pops=e.target.checked;store.set('pops',S.pops)};
+function hold(el,key){const set=d=>{S[key]=d;el.classList.toggle('down',d)};
+ el.onpointerdown=e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch{}set(true)};
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>set(false);el.oncontextmenu=e=>e.preventDefault();return set}
+const setGas=hold($('gas'),'gas'),setBrake=hold($('brake'),'brake');
+const key=d=>e=>{if(e.target.type==='range')return;if(e.key==='ArrowUp'){e.preventDefault();setGas(d)}if(e.key==='ArrowDown'){e.preventDefault();setBrake(d)}};
+addEventListener('keydown',key(true));addEventListener('keyup',key(false));addEventListener('blur',()=>{setGas(false);setBrake(false)});
+
+function ui(){
+ const paint=ENGINES[S.engine].paint;document.documentElement.style.setProperty('--paint',paint);document.querySelector('[name=theme-color]').content=paint;
+ document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-checked',b.dataset.id===S.engine));
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-checked',b.dataset.mode===S.mode));
+ $('power').textContent=S.on?'Parar motor':'Arrancar motor';$('power').classList.toggle('on',S.on);
+ $('brake').hidden=S.mode==='gps';$('pedals').classList.toggle('one',S.mode==='gps');
+}
+function status(){
+ let t='',bad=false;
+ if(gpsErr){t=gpsErr;bad=true}
+ else if(!S.on)t=S.mode==='gps'?'Arranca con el coche parado y acepta el permiso de ubicación.':'Prueba los motores sin moverte. También con las flechas arriba y abajo.';
+ else if(S.mode==='demo')t='Mantén pulsado Acelerar y suelta para reducir.';
+ else if(gps.last==null)t='Buscando señal GPS…';
+ else if(gps.age>4&&S.v>0)t='Señal GPS perdida. Mantengo la última velocidad.';
+ else if(S.v<1.5)t='GPS listo. En parado puedes dar gas con Acelerar.';
+ else t='Siguiendo tu velocidad. Deja esta página abierta.';
+ if($('status').textContent!==t)$('status').textContent=t;$('status').classList.toggle('bad',bad);
+}
+let lastT=performance.now();
+setInterval(()=>{
+ const now=performance.now();let left=Math.min(.5,(now-lastT)/1000);lastT=now;
+ while(left>1e-4){const dt=Math.min(.02,left);left-=dt;tick(dt)}
+ if(S.on)send({rpm:drive.rpm,load:drive.load,vol:Math.pow(S.vol/100,1.6),cut:drive.sh>0,pops:S.pops&&S.engine!=='ev',max:drive.e.red});
+},16);
+function tick(dt){
+ if(!S.on){drive.rpm*=Math.exp(-dt/.25);if(drive.rpm<5)drive.rpm=0;S.v=S.a=0;return}
+ S.pedal+=((S.gas?1:0)-S.pedal)*(1-Math.exp(-dt/.15));
+ let thr=null;
+ if(S.mode==='gps'){gps.step(dt);S.v=gps.v*3.6;S.a=gps.a}
+ else{let a=S.brake?-7:S.gas?5.5*S.pedal*(1-S.v/250):-1.5;S.a=a;S.v=clamp(S.v+a*3.6*dt,0,250);thr=S.brake?0:S.pedal}
+ drive.step(dt,S.v,S.a,S.pedal,thr);
+}
+
+// Dibujo
+const cv=$('cv'),g=cv.getContext('2d'),A0=Math.PI*.78,A1=Math.PI*2.22;let turn=0,dt0=performance.now();
+const flash=new Float32Array(12);
+function draw(now){
+ requestAnimationFrame(draw);const dt=Math.min(.1,(now-dt0)/1000);dt0=now;
+ const W=cv.clientWidth,dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr))cv.width=cv.height=Math.round(W*dpr);
+ g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,W);
+ const e=drive.e,c=W/2,R=W*.48,max=e.dial*1000,ang=r=>mix(A0,A1,clamp(r/max,0,1));
+ g.lineCap='butt';g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=R*.13;g.beginPath();g.arc(c,c,R*.93,A0,A1);g.stroke();
+ g.strokeStyle='#ff8d7a';g.lineWidth=R*.022;g.beginPath();g.arc(c,c,R*.985,ang(e.red),A1);g.stroke();
+ const step=e.dial>10?2:1;g.fillStyle='#fff';g.font=`600 ${R*.085}px Saira,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+ for(let i=0;i<=e.dial*2;i++){const a=ang(i*500),big=i%(2*step)===0;if(step===2&&i%2)continue;const r0=R*(big?.865:.91);
+  g.strokeStyle=big?'#fff':'rgba(255,255,255,.55)';g.lineWidth=big?R*.012:R*.006;g.beginPath();g.moveTo(c+Math.cos(a)*r0,c+Math.sin(a)*r0);g.lineTo(c+Math.cos(a)*R*.995,c+Math.sin(a)*R*.995);g.stroke();
+  if(big)g.fillText(i/2,c+Math.cos(a)*R*.765,c+Math.sin(a)*R*.765)}
+ const a=ang(drive.rpm);g.strokeStyle='#ffc845';g.lineWidth=R*.034;g.beginPath();g.moveTo(c+Math.cos(a)*R*.835,c+Math.sin(a)*R*.835);g.lineTo(c+Math.cos(a)*R,c+Math.sin(a)*R);g.stroke();
+ // Cilindros en su disposición real, encendidos en orden (a cámara lenta)
+ const y=c+R*.4,fires=VOICES[S.engine].fire;turn+=dt*drive.rpm/1800;
+ if(fires){const n=fires.length,per=n/2,seen=[0,0],s=R*(per>4?.115:.15),gap=S.engine==='b6'?R*.16:R*.085;
+  g.lineWidth=R*.01;
+  fires.forEach((f,i)=>{const k=(((turn-f[0])%1)+1)%1,lit=S.on?Math.max(0,1-k*n/2.2):0,col=seen[f[1]]++,order=[0,2,1,3,5,4][col]%per;
+   const pos=per===3?[0,2,1][col]:per===4?[0,2,3,1][col]:order;
+   const x=c+(pos-(per-1)/2)*s+(f[1]?s*.18:-s*.18),yy=y+(f[1]?gap:-gap);
+   g.beginPath();S.engine==='b6'?g.rect(x-s*.36,yy-s*.5,s*.72,s):g.arc(x,yy,s*.39,0,7);
+   g.strokeStyle='rgba(255,255,255,.65)';g.stroke();if(lit){g.globalAlpha=lit;g.fillStyle='#ffc845';g.fill();g.globalAlpha=1}});
+  if(S.engine==='b6'){g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.moveTo(c-s*1.6,y);g.lineTo(c+s*1.6,y);g.stroke()}
+ }else{const r=R*.15;g.lineWidth=R*.01;g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.arc(c,y,r,0,7);g.stroke();
+  for(let i=0;i<6;i++){const q=turn*2+i*Math.PI/3;g.lineWidth=R*.03;g.strokeStyle=i%2?'#fff':'#ffc845';g.beginPath();g.arc(c,y,r*.72,q,q+.7);g.stroke()}}
+ $('speed').textContent=Math.round(S.v);$('gear').textContent=S.on&&S.v>1.5?drive.gear:'N';status();
+}
+ui();requestAnimationFrame(draw);
+</script>
+</body>
+</html>
