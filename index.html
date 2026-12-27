@@ -91,12 +91,12 @@ input[type=checkbox]{width:26px;height:26px;accent-color:#fff}
  <details><summary>Autores y licencias de las fotos</summary><p>Fotos de Wikimedia Commons, recortadas para encajar en la página.</p><ul id="credits"></ul></details></div>
 </dialog>
 
-<script src="coches.js"></script>
+<script src="coches.js?v=6"></script>
 
 <script id="dsp">
 // Síntesis de motor. Este bloque corre también dentro del AudioWorklet.
 class EngineDSP{
- constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.spool=0;this.bov=0;this.arm=false;this.vt=0;this.tp=0;this.wp=0;this.kt=1;this.setVoice({ev:true,gain:0})}
+ constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.spool=0;this.bov=0;this.arm=false;this.vt=0;this.tp=0;this.wp=0;this.kt=1;this.ct=0;this.c1=0;this.c2=0;this.setVoice({ev:true,gain:0})}
  setVoice(v){this.v=v;this.n=0;this.lp=[0,0];this.o1=[0,0];this.o2=[0,0];this.dcx=[0,0];this.dcy=[0,0];this.pop=0;this.fade=0;this.bp=0;this.bp2=0;this.ph=[0,0,0,0,0];
   if(!v.ev){this.f=v.fire.map(f=>({off:f[0],b:f[1],a:f[2],j:1,p:0}));this.d=v.pipe.map(s=>new Float32Array(Math.round(s*this.sr)));this.di=[0,0]}}
  set(m){if(m.voice){this.setVoice(m.voice)}Object.assign(this.t,m)}
@@ -140,6 +140,12 @@ class EngineDSP{
     this.tp=(this.tp+(2200+5200*q)/sr)%1;air+=Math.sin(6.28318*this.tp)*q*q*.03*v.turbo;
     if(load>.35)this.arm=true;if(this.arm&&load<.12&&!t.cut){this.arm=false;this.bov=q}
     this.bov*=1-1/(sr*.13);air+=(noise-this.bp)*this.bov*.2*v.turbo}
+   // Filtro cónico: la aspiración resuena, late con cada cilindro y aletea al soltar
+   if(v.cono){const q=this.spool,w=6.28318*(420+520*q)/sr;this.ct+=1/sr;
+    const s=noise*(.25+Math.min(1.5,env))*(.12*rn+q*.9+load*.25);this.c1+=w*(s-this.c2-.55*this.c1);this.c2+=w*this.c1;
+    air+=(this.c1*.55+(noise-this.bp)*q*q*.05)*v.cono;
+    air+=this.c1*this.bov*2*(.5+.5*Math.sin(this.ct*150))*v.cono;
+    if(this.bov>.02)air+=(this.bp-this.bp2)*this.bov*(.6+.4*Math.sin(this.ct*150))*1.1*v.cono}
    // Diésel: golpeteo metálico en cada combustión, más marcado a pocas vueltas
    if(v.diesel){this.kt+=1/sr;const k=this.kt;air+=(Math.sin(k*11900)+.7*Math.sin(k*20700)+noise*.5)*Math.exp(-k*900)*(1.1-.6*rn)*.12*v.diesel}
    // Compresor: silbido ligado a las vueltas
@@ -250,7 +256,7 @@ async function power(){
 function pick(id){S.engine=id;store.set('coche',id);drive.set(id,S.v);send({voice:VOICES[id]});ui()}
 function mode(m){if(S.mode===m)return;S.mode=m;store.set('mode',m);S.v=S.a=0;gpsErr='';if(S.on){m==='gps'?startGps():stopGps()}ui()}
 
-const garage=$('garage'),spec=c=>[c.motor+(c.cc?' '+c.cc:''),c.cv.toLocaleString('es',{useGrouping:'always'})+' CV'].join(', ');
+const garage=$('garage'),spec=c=>[c.motor+(c.cc?' '+c.cc:''),c.cv.toLocaleString('es',{useGrouping:'always'})+' CV',c.extra].filter(Boolean).join(', ');
 for(const c of COCHES){
  const b=document.createElement('button');b.setAttribute('role','radio');b.dataset.id=c.id;
  b.innerHTML=`<img loading="lazy" alt="" src="${fotoUrl(c,500)}"><b>${c.marca} ${c.name}</b><span>${spec(c)}</span><span>${c.red.toLocaleString('es',{useGrouping:'always'})} rpm</span>`;
@@ -306,6 +312,6 @@ function tick(dt){
 
 ui();
 </script>
-<script src="cuadro.js"></script>
+<script src="cuadro.js?v=6"></script>
 </body>
 </html>

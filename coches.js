@@ -44,8 +44,8 @@ const COCHES=[
  {id:'s2000',marca:'Honda',name:'S2000',motor:'4 en línea',cc:'2.0',cv:240,idle:850,red:9000,cambio:[6,6.8,29],paint:'#5f5a14',tipo:'linea',
   voz:{f:[4,.05,0],pipe:[.0029,.0030],fb:.6,w:.015,drive:1.8,rasp:.9,cut:850,vtec:6000},
   foto:'e/e5/Honda_S2000_2006.jpg',autor:'Calreyn88',lic:'CC0'},
- {id:'leon',marca:'SEAT',name:'León TDI Last Edition',motor:'4 en línea TDI',cc:'1.9',cv:100,idle:900,red:4700,cambio:[5,9.1,47.6],paint:'#3f5a5e',tipo:'linea',
-  voz:{f:[4,.05,0],pipe:[.0052,.0054],fb:.5,w:.024,drive:1.4,rasp:.3,cut:380,turbo:.9,diesel:1},
+ {id:'leon',marca:'SEAT',name:'León TDI Last Edition',motor:'4 en línea TDI',cc:'1.9',cv:100,extra:'filtro cónico',idle:900,red:4700,cambio:[5,9.1,47.6],paint:'#3f5a5e',tipo:'linea',
+  voz:{f:[4,.05,0],pipe:[.0052,.0054],fb:.42,w:.026,drive:1.15,rasp:.15,cut:300,turbo:1.9,diesel:.7,cono:2},
   foto:'f/f6/Seat_Leon_1M_TDI.JPG',autor:'Thomas Doerfer',lic:'CC BY-SA 3.0'},
  {id:'beetle',marca:'Volkswagen',name:'Escarabajo',motor:'Bóxer 4',cc:'1.3',cv:40,idle:800,red:4600,cambio:[4,7.2,30],paint:'#1f6378',tipo:'boxer',
   voz:{f:[4,.25,.01],pipe:[.0022,.0026],fb:.72,w:.016,drive:1.6,rasp:1.3,cut:800,jit:1.6},
@@ -54,7 +54,7 @@ const COCHES=[
   voz:{ev:true},
   foto:'6/6c/Tesla_Roadster_2011_%2836475175946%29.jpg',autor:'FaceMePLS',lic:'CC BY 2.0'}
 ];
-const GANANCIA={"gt3":1.31,"mustang":1.37,"hellcat":1.14,"f812":1.4,"f458":0.99,"lfa":1.21,"huracan":0.83,"chiron":1.24,"gtr":1.2,"supra":1.13,"m3":0.7,"rx7":0.7,"sti":1.28,"s2000":0.85,"leon":1.06,"beetle":1.14,"roadster":0.42};
+const GANANCIA={"gt3":1.31,"mustang":1.37,"hellcat":1.14,"f812":1.4,"f458":0.99,"lfa":1.21,"huracan":0.83,"chiron":1.24,"gtr":1.2,"supra":1.13,"m3":0.7,"rx7":0.7,"sti":1.28,"s2000":0.85,"leon":1.21,"beetle":1.14,"roadster":0.42};
 const ENGINES={},VOICES={};
 for(const c of COCHES){
  const [n,a,b]=c.cambio,v=c.voz;
