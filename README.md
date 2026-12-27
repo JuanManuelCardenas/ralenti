@@ -2,7 +2,7 @@
 
 Sonido de motor para coches eléctricos, en el navegador. Sigue la velocidad por GPS. Gratis y sin registro.
 
-- **Coches:** 16, del Escarabajo al Chiron, cada uno con su motor, su cambio y su corte
+- **Coches:** 17, del Escarabajo al Chiron, cada uno con su motor, su cambio y su corte
 - **GPS:** ábrela en el navegador del coche, arranca en parado y acepta el permiso de ubicación
 - **Prueba:** acelera y frena con los botones o con las flechas arriba y abajo
 
