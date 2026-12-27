@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ralentí: sonido de motor para coches eléctricos</title>
-<meta name="description" content="Pon sonido de V8, V12 o bóxer a tu coche eléctrico desde el navegador. Sigue tu velocidad por GPS. Gratis y sin registro.">
+<meta name="description" content="Elige entre 16 coches y pon su sonido a tu eléctrico desde el navegador. Sigue tu velocidad por GPS. Gratis y sin registro.">
 <meta name="theme-color" content="#0d4a40">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d4a40'/%3E%3Cpath d='M7 23a11 11 0 1 1 18 0' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M16 18l6-8' stroke='%23ffc845' stroke-width='3'/%3E%3C/svg%3E">
 <style>
@@ -25,12 +25,25 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:c
 #gear{position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:clamp(30px,4vw,56px);font-weight:700;line-height:1}
 .panel{display:flex;flex-direction:column;gap:20px}
 h1{font-size:34px;font-weight:700;line-height:1.1}
-.engines{display:grid;border-top:1px solid var(--line)}
-.engines button{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:62px;padding:6px 14px;text-align:left;border-bottom:1px solid var(--line)}
-.engines b{font-size:25px;font-weight:600}
-.engines span{color:var(--soft);font-size:16px;text-align:right}
-.engines [aria-checked=true]{background:#fff;color:var(--paint)}
-.engines [aria-checked=true] span{color:inherit}
+.car{display:block;width:100%;padding:0;text-align:left;position:relative}
+.car img,.car .ph{display:block;width:100%;height:clamp(150px,31vh,340px);object-fit:cover;background:var(--shade);border-radius:4px}
+.name{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.name h2{font-size:29px;font-weight:700;line-height:1.15}
+.name p{color:var(--soft);font-size:17px}
+.btn{min-height:56px;padding:0 20px;border:1px solid var(--line);border-radius:4px;font-weight:600;white-space:nowrap}
+dialog{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border:0;padding:0;background:var(--paint);color:#fff;overflow-y:auto;overscroll-behavior:contain}
+.top{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(18px,3vw,48px);background:var(--paint)}
+.top h2{font-size:32px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:26px 18px;padding:8px clamp(18px,3vw,48px) 28px}
+.grid button{text-align:left;padding:0;border-radius:4px}
+.grid img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:var(--shade);border-radius:4px}
+.grid b{display:block;font-size:22px;font-weight:700;line-height:1.2;margin-top:10px}
+.grid span{display:block;color:var(--soft);font-size:16px}
+.grid [aria-checked=true] img{outline:5px solid var(--needle);outline-offset:-5px}
+.cred{padding:0 clamp(18px,3vw,48px) 40px;color:var(--soft);font-size:15px;max-width:80ch}
+.cred summary{min-height:48px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
+.cred a{color:#fff}
+.cred li{margin:4px 0}
 .row{display:flex;gap:16px;align-items:center;justify-content:space-between}
 .modes{display:flex;border:1px solid var(--line);border-radius:4px}
 .modes button{min-height:48px;padding:0 20px}
@@ -60,8 +73,8 @@ input[type=checkbox]{width:26px;height:26px;accent-color:#fff}
  <div id="gear">N</div>
 </section>
 <section class="panel">
- <h1>Ralentí</h1>
- <div class="engines" role="radiogroup" aria-label="Motor" id="engines"></div>
+ <button class="car" id="open" aria-label="Elegir coche"><img id="photo" alt=""></button>
+ <div class="name"><div><h2 id="cname"></h2><p id="cspec"></p></div><button class="btn" id="change">Cambiar coche</button></div>
  <div class="row">
   <div class="modes" role="radiogroup" aria-label="Origen de la velocidad">
    <button role="radio" data-mode="gps">GPS</button><button role="radio" data-mode="demo">Prueba</button>
@@ -74,19 +87,20 @@ input[type=checkbox]{width:26px;height:26px;accent-color:#fff}
  <p id="status" role="status"></p>
 </section>
 </main>
+<dialog id="garage" aria-labelledby="gt">
+ <div class="top"><h2 id="gt">Elige coche</h2><button class="btn" id="close">Cerrar</button></div>
+ <div class="grid" id="grid" role="radiogroup" aria-labelledby="gt"></div>
+ <div class="cred"><p>Ralentí no tiene relación con Tesla ni con los demás fabricantes. Los sonidos son síntesis inspirada en cada tipo de motor, no grabaciones.</p>
+ <details><summary>Autores y licencias de las fotos</summary><p>Fotos de Wikimedia Commons, recortadas para encajar en la página.</p><ul id="credits"></ul></details></div>
+</dialog>
+
+<script src="coches.js"></script>
 
 <script id="dsp">
 // Síntesis de motor. Este bloque corre también dentro del AudioWorklet.
-const VOICES={
- // fire: [posición en el ciclo de 720°, bancada, fuerza]
- v8:{fire:[0,1,1,0,1,0,0,1].map((b,i)=>[i/8,b,[1,.86,1.05,.92,.97,1.08,.88,1][i]]),pipe:[.0041,.0046],fb:.62,w:.02,drive:1.5,gain:1.6,rasp:.5,cut:600},
- v12:{fire:Array.from({length:12},(_,i)=>[i/12,i%2,1+.05*Math.sin(i*2.3)]),pipe:[.0021,.0023],fb:.5,w:.011,drive:1.3,gain:1.7,rasp:.35,cut:1300},
- b6:{fire:Array.from({length:6},(_,i)=>[i/6+(i%2?.004:0),i%2,[1,.82,1.04,.86,.97,.8][i]]),pipe:[.0029,.0035],fb:.58,w:.014,drive:1.9,gain:1.25,rasp:.8,cut:900},
- ev:{ev:true,gain:0.42}
-};
 class EngineDSP{
- constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.setVoice('v8')}
- setVoice(id){const v=VOICES[id];this.v=v;this.n=0;this.lp=[0,0];this.o1=[0,0];this.o2=[0,0];this.dcx=[0,0];this.dcy=[0,0];this.pop=0;this.fade=0;this.bp=0;this.bp2=0;this.ph=[0,0,0,0,0];
+ constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.spool=0;this.bov=0;this.arm=false;this.vt=0;this.tp=0;this.wp=0;this.setVoice({ev:true,gain:0})}
+ setVoice(v){this.v=v;this.n=0;this.lp=[0,0];this.o1=[0,0];this.o2=[0,0];this.dcx=[0,0];this.dcy=[0,0];this.pop=0;this.fade=0;this.bp=0;this.bp2=0;this.ph=[0,0,0,0,0];
   if(!v.ev){this.f=v.fire.map(f=>({off:f[0],b:f[1],a:f[2],j:1,p:0}));this.d=v.pipe.map(s=>new Float32Array(Math.round(s*this.sr)));this.di=[0,0]}}
  set(m){if(m.voice){this.setVoice(m.voice)}Object.assign(this.t,m)}
  render(L,R){
@@ -103,26 +117,34 @@ class EngineDSP{
    }
    this.cy=(this.cy+this.rpm/120/sr)%1;
    const bank=[0,0],w=v.w*(1.35-.5*load);let env=0;
-   const on=t.cut?0.08:1;
+   const on=t.cut?0.08:1,jit=(.34-.24*rn)*(v.jit||1);
+   if(v.vtec)this.vt+=((this.rpm>v.vtec?load:0)-this.vt)*kL;
    for(const c of this.f){let p=this.cy-c.off;if(p<0)p+=1;
-    if(p<c.p)c.j=1+(Math.random()-.5)*(.34-.24*rn);
+    if(p<c.p)c.j=1+(Math.random()-.5)*jit;
     c.p=p;const x=p/w;if(x<11){const q=x*Math.exp(1-x)*c.a*c.j;bank[c.b]+=q;env+=q}}
    // Petardeo: explosiones sueltas en el escape al levantar el pie
    if(t.pops&&load<.07&&rn>.33&&Math.random()<16*rn/sr)this.pop=.7+Math.random();
    this.pop*=1-1/(sr*.007);
-   const amp=(.3+.8*load)*on;
+   const amp=(.3+.8*load)*on*(1+.5*this.vt);
    for(let b=0;b<2;b++){
     const D=this.d[b],i=this.di[b];
     const inp=bank[b]*amp+env*noise*v.rasp*.16*(.15+load)+noise*this.pop*1.1;
     this.lp[b]+=(D[i]-this.lp[b])*.5;
     const y=inp-v.fb*this.lp[b];D[i]=y;this.di[b]=(i+1)%D.length;
     const dc=y-this.dcx[b]+.9965*this.dcy[b];this.dcx[b]=y;this.dcy[b]=dc;
-    const s=Math.tanh(dc*v.drive),k=1-Math.exp(-6.283*(v.cut+load*4200+rn*2600)/sr);
+    const s=Math.tanh(dc*v.drive),k=1-Math.exp(-6.283*(v.cut+load*4200+rn*2600+this.vt*3000)/sr);
     this.o1[b]+=(s-this.o1[b])*k;this.o2[b]+=(this.o1[b]-this.o2[b])*k;
    }
    // Aire de admisión
    this.bp+=(noise-this.bp)*.09;this.bp2+=(this.bp-this.bp2)*.02;
-   const air=(this.bp-this.bp2)*load*(.1+.35*rn);
+   let air=(this.bp-this.bp2)*load*(.1+.35*rn);
+   // Turbo: silbido con inercia y soplido al soltar
+   if(v.turbo){this.spool+=(load*Math.min(1,rn*1.9)-this.spool)/(sr*.45);const q=this.spool;
+    this.tp=(this.tp+(2200+5200*q)/sr)%1;air+=Math.sin(6.28318*this.tp)*q*q*.03*v.turbo;
+    if(load>.35)this.arm=true;if(this.arm&&load<.12&&!t.cut){this.arm=false;this.bov=q}
+    this.bov*=1-1/(sr*.13);air+=(noise-this.bp)*this.bov*.2*v.turbo}
+   // Compresor: silbido ligado a las vueltas
+   if(v.whine){this.wp=(this.wp+this.rpm/60*v.whine/sr)%1;air+=(Math.sin(6.28318*this.wp)+.4*Math.sin(12.56637*this.wp))*rn*(.15+load)*.1}
    const l=this.o2[0]*.68+this.o2[1]*.32+air,r=this.o2[1]*.68+this.o2[0]*.32+air;
    L[n]=Math.tanh(l*v.gain)*g;R[n]=Math.tanh(r*v.gain)*g;
   }}
@@ -130,16 +152,10 @@ class EngineDSP{
 </script>
 <script id="drive">
 // Convierte velocidad en revoluciones, marcha y carga.
-const ENGINES={
- v8:{name:'V8',desc:'Grave y a borbotones',paint:'#0d4a40',idle:720,red:6600,dial:8,kmh:[9,15,22,30,39,54]},
- v12:{name:'V12',desc:'Agudo y muy fino',paint:'#861820',idle:950,red:8600,dial:10,kmh:[8,13,18,24,31,40]},
- b6:{name:'Bóxer',desc:'Seis cilindros, ronco',paint:'#23478c',idle:850,red:7900,dial:9,kmh:[8.5,14,20,26,33,43]},
- ev:{name:'Eléctrico',desc:'Zumbido sin marchas',paint:'#54397a',idle:0,red:15000,dial:16,kmh:[13.5]}
-};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t;
 class Drivetrain{
  constructor(id){this.set(id);this.load=0;this.rpm=0;this.sh=0;this.age=9;this.run=0}
- set(id){this.e=ENGINES[id];this.g=0;this.age=9;this.sh=0}
+ set(id,v=0){const e=this.e=ENGINES[id];this.g=0;while(this.g<e.kmh.length-1&&v/e.kmh[this.g]*1000>e.red*.45)this.g++;this.age=9;this.sh=0}
  start(){this.run=0;this.rpm=0}
  // v en km/h, a en m/s², pedal 0..1 en parado, thr = acelerador conocido (modo prueba)
  step(dt,v,a,pedal,thr){
@@ -190,9 +206,10 @@ class SpeedTracker{
 </script>
 <script>
 const $=id=>document.getElementById(id);
+const cc=p=>'https://creativecommons.org/'+p,LIC={'CC BY-SA 4.0':cc('licenses/by-sa/4.0/'),'CC BY 2.0':cc('licenses/by/2.0/'),'CC BY 3.0':cc('licenses/by/3.0/'),'CC0':cc('publicdomain/zero/1.0/')};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('ralenti.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ralenti.'+k,JSON.stringify(v))}catch{}}};
-const S={engine:store.get('engine','v8'),mode:store.get('mode','gps'),vol:store.get('vol',70),pops:store.get('pops',true),on:false,gas:false,brake:false,v:0,a:0,pedal:0};
-if(!ENGINES[S.engine])S.engine='v8';
+const S={engine:store.get('coche','gt3'),mode:store.get('mode','gps'),vol:store.get('vol',70),pops:store.get('pops',true),on:false,gas:false,brake:false,v:0,a:0,pedal:0};
+if(!ENGINES[S.engine])S.engine='gt3';
 const drive=new Drivetrain(S.engine);let gps=new SpeedTracker(),watch=null,gpsErr='';
 let ctx,send=()=>{},booting=false;
 
@@ -212,7 +229,7 @@ async function bootAudio(){
   n.onaudioprocess=e=>d.render(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1));
   n.connect(c.destination);window._keep=n;send=m=>d.set(m);
  }
- send({voice:S.engine});await resumed;
+ send({voice:VOICES[S.engine]});await resumed;
 }
 function startGps(){
  stopGps();gps=new SpeedTracker();gpsErr='';
@@ -231,10 +248,18 @@ async function power(){
  try{await bootAudio();S.on=true;S.v=S.a=0;drive.start()}catch{stopGps();gpsErr='Este navegador no puede generar audio. Prueba con Chrome o Safari actualizados.'}
  booting=false;ui();
 }
-function pick(id){S.engine=id;store.set('engine',id);drive.set(id);send({voice:id});ui()}
+function pick(id){S.engine=id;store.set('coche',id);drive.set(id,S.v);send({voice:VOICES[id]});ui()}
 function mode(m){if(S.mode===m)return;S.mode=m;store.set('mode',m);S.v=S.a=0;gpsErr='';if(S.on){m==='gps'?startGps():stopGps()}ui()}
 
-for(const [id,e] of Object.entries(ENGINES)){const b=document.createElement('button');b.setAttribute('role','radio');b.dataset.id=id;b.innerHTML=`<b>${e.name}</b><span>${e.desc}</span>`;b.onclick=()=>pick(id);$('engines').append(b)}
+const garage=$('garage'),spec=c=>[c.motor+(c.cc?' '+c.cc:''),c.cv.toLocaleString('es',{useGrouping:'always'})+' CV'].join(', ');
+for(const c of COCHES){
+ const b=document.createElement('button');b.setAttribute('role','radio');b.dataset.id=c.id;
+ b.innerHTML=`<img loading="lazy" alt="" src="${fotoUrl(c,500)}"><b>${c.marca} ${c.name}</b><span>${spec(c)}</span><span>${c.red.toLocaleString('es',{useGrouping:'always'})} rpm</span>`;
+ b.onclick=()=>{pick(c.id);garage.close()};$('grid').append(b);
+ const l=document.createElement('li');l.innerHTML=`<a href="https://commons.wikimedia.org/wiki/File:${c.foto.split('/').pop()}" target="_blank" rel="noopener">${c.marca} ${c.name}</a>: ${c.autor}, ${LIC[c.lic]?`<a href="${LIC[c.lic]}" target="_blank" rel="noopener">${c.lic}</a>`:c.lic}`;$('credits').append(l);
+}
+$('open').onclick=$('change').onclick=()=>{garage.showModal();garage.querySelector('[aria-checked=true]').scrollIntoView({block:'center'})};
+$('close').onclick=()=>garage.close();
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>mode(b.dataset.mode));
 $('power').onclick=power;
 $('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;store.set('vol',S.vol)};
@@ -247,7 +272,8 @@ const key=d=>e=>{if(e.target.type==='range')return;if(e.key==='ArrowUp'){e.preve
 addEventListener('keydown',key(true));addEventListener('keyup',key(false));addEventListener('blur',()=>{setGas(false);setBrake(false)});
 
 function ui(){
- const paint=ENGINES[S.engine].paint;document.documentElement.style.setProperty('--paint',paint);document.querySelector('[name=theme-color]').content=paint;
+ const car=ENGINES[S.engine],paint=car.paint,src=fotoUrl(car,960);if($('photo').src!==src)$('photo').src=src;$('photo').alt=car.marca+' '+car.name;$('cname').textContent=car.marca+' '+car.name;$('cspec').textContent=spec(car);
+ document.documentElement.style.setProperty('--paint',paint);document.querySelector('[name=theme-color]').content=paint;
  document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-checked',b.dataset.id===S.engine));
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-checked',b.dataset.mode===S.mode));
  $('power').textContent=S.on?'Parar motor':'Arrancar motor';$('power').classList.toggle('on',S.on);
@@ -268,7 +294,7 @@ let lastT=performance.now();
 setInterval(()=>{
  const now=performance.now();let left=Math.min(.5,(now-lastT)/1000);lastT=now;
  while(left>1e-4){const dt=Math.min(.02,left);left-=dt;tick(dt)}
- if(S.on)send({rpm:drive.rpm,load:drive.load,vol:Math.pow(S.vol/100,1.6),cut:drive.sh>0,pops:S.pops&&S.engine!=='ev',max:drive.e.red});
+ if(S.on)send({rpm:drive.rpm,load:drive.load,vol:Math.pow(S.vol/100,1.6),cut:drive.sh>0,pops:S.pops&&!VOICES[S.engine].ev,max:drive.e.red});
 },16);
 function tick(dt){
  if(!S.on){drive.rpm*=Math.exp(-dt/.25);if(drive.rpm<5)drive.rpm=0;S.v=S.a=0;return}
@@ -281,7 +307,7 @@ function tick(dt){
 
 // Dibujo
 const cv=$('cv'),g=cv.getContext('2d'),A0=Math.PI*.78,A1=Math.PI*2.22;let turn=0,dt0=performance.now();
-const flash=new Float32Array(12);
+const ORDEN={2:[0,1],3:[0,2,1],4:[0,2,3,1],5:[0,3,1,4,2],6:[0,4,2,5,1,3],8:[0,5,2,7,4,1,6,3]};
 function draw(now){
  requestAnimationFrame(draw);const dt=Math.min(.1,(now-dt0)/1000);dt0=now;
  const W=cv.clientWidth,dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr))cv.width=cv.height=Math.round(W*dpr);
@@ -296,14 +322,15 @@ function draw(now){
  const a=ang(drive.rpm);g.strokeStyle='#ffc845';g.lineWidth=R*.034;g.beginPath();g.moveTo(c+Math.cos(a)*R*.835,c+Math.sin(a)*R*.835);g.lineTo(c+Math.cos(a)*R,c+Math.sin(a)*R);g.stroke();
  // Cilindros en su disposición real, encendidos en orden (a cámara lenta)
  const y=c+R*.4,fires=VOICES[S.engine].fire;turn+=dt*drive.rpm/1800;
- if(fires){const n=fires.length,per=n/2,seen=[0,0],s=R*(per>4?.115:.15),gap=S.engine==='b6'?R*.16:R*.085;
+ if(fires){const n=fires.length,tipo=e.tipo,uno=tipo==='linea'||tipo==='rotor',per=tipo==='rotor'?2:uno?n:n/2,seen=[0,0],s=R*(tipo==='rotor'?.27:per>6?.09:per>4?.115:.15),gap=uno?0:tipo==='boxer'?R*.13:R*.085;
   g.lineWidth=R*.01;
-  fires.forEach((f,i)=>{const k=(((turn-f[0])%1)+1)%1,lit=S.on?Math.max(0,1-k*n/2.2):0,col=seen[f[1]]++,order=[0,2,1,3,5,4][col]%per;
-   const pos=per===3?[0,2,1][col]:per===4?[0,2,3,1][col]:order;
-   const x=c+(pos-(per-1)/2)*s+(f[1]?s*.18:-s*.18),yy=y+(f[1]?gap:-gap);
-   g.beginPath();S.engine==='b6'?g.rect(x-s*.36,yy-s*.5,s*.72,s):g.arc(x,yy,s*.39,0,7);
-   g.strokeStyle='rgba(255,255,255,.65)';g.stroke();if(lit){g.globalAlpha=lit;g.fillStyle='#ffc845';g.fill();g.globalAlpha=1}});
-  if(S.engine==='b6'){g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.moveTo(c-s*1.6,y);g.lineTo(c+s*1.6,y);g.stroke()}
+  fires.forEach((f,i)=>{const k=(((turn-f[0])%1)+1)%1,lit=S.on?Math.max(0,1-k*n/2.2):0,col=tipo==='rotor'?i%2:uno?i:seen[f[1]]++,pos=ORDEN[per][col],lado=uno?0:f[1]?1:-1;
+   const x=c+(pos-(per-1)/2)*s+lado*s*.18,yy=y+lado*gap;
+   g.beginPath();
+   if(tipo==='rotor')for(let j=0;j<3;j++){const q=turn*4+pos*Math.PI+j*2.0944;g[j?'lineTo':'moveTo'](x+Math.cos(q)*s*.4,yy+Math.sin(q)*s*.4)}
+   else tipo==='boxer'?g.rect(x-s*.36,yy-s*.42,s*.72,s*.84):g.arc(x,yy,s*.39,0,7);
+   g.closePath();g.strokeStyle='rgba(255,255,255,.65)';g.stroke();if(lit){g.globalAlpha=lit;g.fillStyle='#ffc845';g.fill();g.globalAlpha=1}});
+  if(tipo==='boxer'){const a=s*(per/2+.1);g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.moveTo(c-a,y);g.lineTo(c+a,y);g.stroke()}
  }else{const r=R*.15;g.lineWidth=R*.01;g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.arc(c,y,r,0,7);g.stroke();
   for(let i=0;i<6;i++){const q=turn*2+i*Math.PI/3;g.lineWidth=R*.03;g.strokeStyle=i%2?'#fff':'#ffc845';g.beginPath();g.arc(c,y,r*.72,q,q+.7);g.stroke()}}
  $('speed').textContent=Math.round(S.v);$('gear').textContent=S.on&&S.v>1.5?drive.gear:'N';status();
