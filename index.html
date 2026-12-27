@@ -19,10 +19,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:clamp(20px,4vw,72px);min-height:100vh;min-height:100dvh;max-width:1700px;margin:auto;padding:clamp(18px,3vw,48px);align-items:center}
 .dial{position:relative;width:min(100%,calc(100vh - 100px));aspect-ratio:1;margin:auto}
 .dial canvas{position:absolute;inset:0;width:100%;height:100%}
-.read{position:absolute;left:0;right:0;top:27%;text-align:center;font-variant-numeric:tabular-nums}
-#speed{font-size:clamp(84px,14vw,216px);font-weight:300;line-height:.9;letter-spacing:-.04em}
-.unit{color:var(--soft)}
-#gear{position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:clamp(30px,4vw,56px);font-weight:700;line-height:1}
+.read,#gear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .panel{display:flex;flex-direction:column;gap:20px}
 h1{font-size:34px;font-weight:700;line-height:1.1}
 .car{display:block;width:100%;padding:0;text-align:left;position:relative}
@@ -60,7 +57,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:#fff}
 .pedals button.down{background:#fff;color:var(--paint)}
 #status{min-height:50px;color:var(--soft);font-size:16px}
 #status.bad{color:#fff;font-weight:700}
-@media(max-width:820px){main{grid-template-columns:1fr;align-items:start;gap:8px}.dial{width:min(100%,46vh)}#speed{font-size:clamp(68px,21vw,110px)}h1{font-size:26px}.panel{gap:14px}}
+@media(max-width:820px){main{grid-template-columns:1fr;align-items:start;gap:8px}.dial{width:min(100%,54vh)}h1{font-size:26px}.panel{gap:14px}}
 @media(min-width:821px) and (max-height:760px){.panel{gap:10px}.engines button{min-height:52px}#power,.pedals button{min-height:60px}h1{font-size:26px}#status{min-height:44px}}
 @media(prefers-reduced-motion:reduce){html{transition:none}}
 </style>
@@ -99,7 +96,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:#fff}
 <script id="dsp">
 // Síntesis de motor. Este bloque corre también dentro del AudioWorklet.
 class EngineDSP{
- constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.spool=0;this.bov=0;this.arm=false;this.vt=0;this.tp=0;this.wp=0;this.setVoice({ev:true,gain:0})}
+ constructor(sr){this.sr=sr;this.t={rpm:0,load:0,vol:0,cut:0,pops:0,max:7000};this.rpm=0;this.load=0;this.vol=0;this.cy=0;this.spool=0;this.bov=0;this.arm=false;this.vt=0;this.tp=0;this.wp=0;this.kt=1;this.setVoice({ev:true,gain:0})}
  setVoice(v){this.v=v;this.n=0;this.lp=[0,0];this.o1=[0,0];this.o2=[0,0];this.dcx=[0,0];this.dcy=[0,0];this.pop=0;this.fade=0;this.bp=0;this.bp2=0;this.ph=[0,0,0,0,0];
   if(!v.ev){this.f=v.fire.map(f=>({off:f[0],b:f[1],a:f[2],j:1,p:0}));this.d=v.pipe.map(s=>new Float32Array(Math.round(s*this.sr)));this.di=[0,0]}}
  set(m){if(m.voice){this.setVoice(m.voice)}Object.assign(this.t,m)}
@@ -120,7 +117,7 @@ class EngineDSP{
    const on=t.cut?0.08:1,jit=(.34-.24*rn)*(v.jit||1);
    if(v.vtec)this.vt+=((this.rpm>v.vtec?load:0)-this.vt)*kL;
    for(const c of this.f){let p=this.cy-c.off;if(p<0)p+=1;
-    if(p<c.p)c.j=1+(Math.random()-.5)*jit;
+    if(p<c.p){c.j=1+(Math.random()-.5)*jit;this.kt=0}
     c.p=p;const x=p/w;if(x<11){const q=x*Math.exp(1-x)*c.a*c.j;bank[c.b]+=q;env+=q}}
    // Petardeo: explosiones sueltas en el escape al levantar el pie
    if(t.pops&&load<.07&&rn>.33&&Math.random()<16*rn/sr)this.pop=.7+Math.random();
@@ -143,6 +140,8 @@ class EngineDSP{
     this.tp=(this.tp+(2200+5200*q)/sr)%1;air+=Math.sin(6.28318*this.tp)*q*q*.03*v.turbo;
     if(load>.35)this.arm=true;if(this.arm&&load<.12&&!t.cut){this.arm=false;this.bov=q}
     this.bov*=1-1/(sr*.13);air+=(noise-this.bp)*this.bov*.2*v.turbo}
+   // Diésel: golpeteo metálico en cada combustión, más marcado a pocas vueltas
+   if(v.diesel){this.kt+=1/sr;const k=this.kt;air+=(Math.sin(k*11900)+.7*Math.sin(k*20700)+noise*.5)*Math.exp(-k*900)*(1.1-.6*rn)*.12*v.diesel}
    // Compresor: silbido ligado a las vueltas
    if(v.whine){this.wp=(this.wp+this.rpm/60*v.whine/sr)%1;air+=(Math.sin(6.28318*this.wp)+.4*Math.sin(12.56637*this.wp))*rn*(.15+load)*.1}
    const l=this.o2[0]*.68+this.o2[1]*.32+air,r=this.o2[1]*.68+this.o2[0]*.32+air;
@@ -206,7 +205,7 @@ class SpeedTracker{
 </script>
 <script>
 const $=id=>document.getElementById(id);
-const cc=p=>'https://creativecommons.org/'+p,LIC={'CC BY-SA 4.0':cc('licenses/by-sa/4.0/'),'CC BY 2.0':cc('licenses/by/2.0/'),'CC BY 3.0':cc('licenses/by/3.0/'),'CC0':cc('publicdomain/zero/1.0/')};
+const cc=p=>'https://creativecommons.org/'+p,LIC={'CC BY-SA 4.0':cc('licenses/by-sa/4.0/'),'CC BY-SA 3.0':cc('licenses/by-sa/3.0/'),'CC BY 2.0':cc('licenses/by/2.0/'),'CC BY 3.0':cc('licenses/by/3.0/'),'CC0':cc('publicdomain/zero/1.0/')};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('ralenti.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ralenti.'+k,JSON.stringify(v))}catch{}}};
 const S={engine:store.get('coche','gt3'),mode:store.get('mode','gps'),vol:store.get('vol',70),pops:store.get('pops',true),on:false,gas:false,brake:false,v:0,a:0,pedal:0};
 if(!ENGINES[S.engine])S.engine='gt3';
@@ -294,7 +293,7 @@ let lastT=performance.now();
 setInterval(()=>{
  const now=performance.now();let left=Math.min(.5,(now-lastT)/1000);lastT=now;
  while(left>1e-4){const dt=Math.min(.02,left);left-=dt;tick(dt)}
- if(S.on)send({rpm:drive.rpm,load:drive.load,vol:Math.pow(S.vol/100,1.6),cut:drive.sh>0,pops:S.pops&&!VOICES[S.engine].ev,max:drive.e.red});
+ if(S.on)send({rpm:drive.rpm,load:drive.load,vol:Math.pow(S.vol/100,1.6),cut:drive.sh>0,pops:S.pops&&!VOICES[S.engine].ev&&!VOICES[S.engine].diesel,max:drive.e.red});
 },16);
 function tick(dt){
  if(!S.on){drive.rpm*=Math.exp(-dt/.25);if(drive.rpm<5)drive.rpm=0;S.v=S.a=0;return}
@@ -305,37 +304,8 @@ function tick(dt){
  drive.step(dt,S.v,S.a,S.pedal,thr);
 }
 
-// Dibujo
-const cv=$('cv'),g=cv.getContext('2d'),A0=Math.PI*.78,A1=Math.PI*2.22;let turn=0,dt0=performance.now();
-const ORDEN={2:[0,1],3:[0,2,1],4:[0,2,3,1],5:[0,3,1,4,2],6:[0,4,2,5,1,3],8:[0,5,2,7,4,1,6,3]};
-function draw(now){
- requestAnimationFrame(draw);const dt=Math.min(.1,(now-dt0)/1000);dt0=now;
- const W=cv.clientWidth,dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr))cv.width=cv.height=Math.round(W*dpr);
- g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,W);
- const e=drive.e,c=W/2,R=W*.48,max=e.dial*1000,ang=r=>mix(A0,A1,clamp(r/max,0,1));
- g.lineCap='butt';g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=R*.13;g.beginPath();g.arc(c,c,R*.93,A0,A1);g.stroke();
- g.strokeStyle='#ff8d7a';g.lineWidth=R*.022;g.beginPath();g.arc(c,c,R*.985,ang(e.red),A1);g.stroke();
- const step=e.dial>10?2:1;g.fillStyle='#fff';g.font=`600 ${R*.085}px Saira,sans-serif`;g.textAlign='center';g.textBaseline='middle';
- for(let i=0;i<=e.dial*2;i++){const a=ang(i*500),big=i%(2*step)===0;if(step===2&&i%2)continue;const r0=R*(big?.865:.91);
-  g.strokeStyle=big?'#fff':'rgba(255,255,255,.55)';g.lineWidth=big?R*.012:R*.006;g.beginPath();g.moveTo(c+Math.cos(a)*r0,c+Math.sin(a)*r0);g.lineTo(c+Math.cos(a)*R*.995,c+Math.sin(a)*R*.995);g.stroke();
-  if(big)g.fillText(i/2,c+Math.cos(a)*R*.765,c+Math.sin(a)*R*.765)}
- const a=ang(drive.rpm);g.strokeStyle='#ffc845';g.lineWidth=R*.034;g.beginPath();g.moveTo(c+Math.cos(a)*R*.835,c+Math.sin(a)*R*.835);g.lineTo(c+Math.cos(a)*R,c+Math.sin(a)*R);g.stroke();
- // Cilindros en su disposición real, encendidos en orden (a cámara lenta)
- const y=c+R*.4,fires=VOICES[S.engine].fire;turn+=dt*drive.rpm/1800;
- if(fires){const n=fires.length,tipo=e.tipo,uno=tipo==='linea'||tipo==='rotor',per=tipo==='rotor'?2:uno?n:n/2,seen=[0,0],s=R*(tipo==='rotor'?.27:per>6?.09:per>4?.115:.15),gap=uno?0:tipo==='boxer'?R*.13:R*.085;
-  g.lineWidth=R*.01;
-  fires.forEach((f,i)=>{const k=(((turn-f[0])%1)+1)%1,lit=S.on?Math.max(0,1-k*n/2.2):0,col=tipo==='rotor'?i%2:uno?i:seen[f[1]]++,pos=ORDEN[per][col],lado=uno?0:f[1]?1:-1;
-   const x=c+(pos-(per-1)/2)*s+lado*s*.18,yy=y+lado*gap;
-   g.beginPath();
-   if(tipo==='rotor')for(let j=0;j<3;j++){const q=turn*4+pos*Math.PI+j*2.0944;g[j?'lineTo':'moveTo'](x+Math.cos(q)*s*.4,yy+Math.sin(q)*s*.4)}
-   else tipo==='boxer'?g.rect(x-s*.36,yy-s*.42,s*.72,s*.84):g.arc(x,yy,s*.39,0,7);
-   g.closePath();g.strokeStyle='rgba(255,255,255,.65)';g.stroke();if(lit){g.globalAlpha=lit;g.fillStyle='#ffc845';g.fill();g.globalAlpha=1}});
-  if(tipo==='boxer'){const a=s*(per/2+.1);g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.moveTo(c-a,y);g.lineTo(c+a,y);g.stroke()}
- }else{const r=R*.15;g.lineWidth=R*.01;g.strokeStyle='rgba(255,255,255,.65)';g.beginPath();g.arc(c,y,r,0,7);g.stroke();
-  for(let i=0;i<6;i++){const q=turn*2+i*Math.PI/3;g.lineWidth=R*.03;g.strokeStyle=i%2?'#fff':'#ffc845';g.beginPath();g.arc(c,y,r*.72,q,q+.7);g.stroke()}}
- $('speed').textContent=Math.round(S.v);$('gear').textContent=S.on&&S.v>1.5?drive.gear:'N';status();
-}
-ui();requestAnimationFrame(draw);
+ui();
 </script>
+<script src="cuadro.js"></script>
 </body>
 </html>

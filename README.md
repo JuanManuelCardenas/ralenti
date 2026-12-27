@@ -8,7 +8,7 @@ Sonido de motor para coches eléctricos, en el navegador. Sigue la velocidad por
 
 ## Cómo funciona
 
-`coches.js` tiene la ficha de cada coche y `index.html`, el resto:
+`coches.js` tiene la ficha de cada coche, `cuadro.js` dibuja el cuadro de instrumentos e `index.html` hace el resto:
 
 1. `SpeedTracker` suaviza y anticipa las lecturas GPS, que llegan más o menos una por segundo.
 2. `Drivetrain` convierte la velocidad en revoluciones, marcha y carga.
